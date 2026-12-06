@@ -37,13 +37,11 @@ local gameTimer = nil
 local gameTimeLeft = 30
 local lessonTimeMinutes = _G.prefs.getInt("lesson_time_min", 5)
 
--- ==================== [AUTO UPDATE - VERSION 1.1] ====================
-local CURRENT_VERSION = "1.1"
+-- ==================== [AUTO UPDATE - NEW CODE - VERSION 1.0 ONLY] ====================
+local CURRENT_VERSION = "1.0"
 local VERSION_URL = "https://raw.githubusercontent.com/TUMHARA-USERNAME/TUMHARI-REPO/main/Version.txt"
 local UPDATE_CODE_URL = "https://raw.githubusercontent.com/TUMHARA-USERNAME/TUMHARI-REPO/main/check/main.lua"
-local NOTIFICATION_URL = "https://raw.githubusercontent.com/TUMHARA-USERNAME/TUMHARI-REPO/main/Notification.txt"
 local checkAutoUpdate = nil
-local checkNotificationsOnClick = nil
 
 -- ==================== [PROFILE + DIAMONDS] ====================
 local profileFolder = "/storage/emulated/0/Tool/Talking Typer/"
@@ -238,7 +236,7 @@ local function applyOverlayFlags(dlg)
   window.addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or 0x00200000)
 end
 
--- ==================== [AUTO UPDATE + NOTIFICATIONS - ONLY ON BUTTON CLICK] ====================
+-- ==================== [AUTO UPDATE FUNCTIONS] ====================
 checkAutoUpdate = function()
   pcall(function()
     Http.get(VERSION_URL, function(code, content)
@@ -279,7 +277,9 @@ checkAutoUpdate = function()
                 l2.addView(b2)
                 d2.setView(l2) applyOverlayFlags(d2) d2.show()
               end
-            else bgSpeak("Download failed. Please try again.") end
+            else
+              bgSpeak("Download failed. Please try again.")
+            end
           end)
         end)
         lay.addView(btnDownload)
@@ -289,33 +289,6 @@ checkAutoUpdate = function()
         dlg.setView(lay) applyOverlayFlags(dlg) dlg.show()
         bgSpeak("Update Available " .. latest .. ". Press Download to update.")
       end }))
-    end)
-  end)
-end
-
--- Notifications: Direct nahi aayegi, sirf button dabane par check hogi
-checkNotificationsOnClick = function()
-  bgSpeak("Checking notifications, please wait.")
-  pcall(function()
-    Http.get(NOTIFICATION_URL, function(code, content)
-      if code ~= 200 or content == nil then bgSpeak("No notification found.") return end
-      local lines = {}
-      for line in tostring(content):gmatch("[^\r\n]+") do
-        local clean = line:match("^%s*(.-)%s*$")
-        if clean ~= "" then table.insert(lines, clean) end
-      end
-      if #lines == 0 then bgSpeak("No notification available.") return end
-      -- Bol kar batayega: Notification One Available, Notification Two Available...
-      local words = { "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten" }
-      local speakText = ""
-      for i = 1, #lines do
-        local w = words[i] or tostring(i)
-        if i == 1 then speakText = "Notification " .. w .. " Available" else speakText = speakText .. ", Notification " .. w .. " Available" end
-      end
-      -- Pehle count bol kar, phir har notification ka text bhi bol dega
-      local fullSpeak = speakText .. ". "
-      for i = 1, #lines do fullSpeak = fullSpeak .. " Notification " .. (words[i] or tostring(i)) .. " is " .. lines[i] .. ". " end
-      bgSpeak(fullSpeak)
     end)
   end)
 end
@@ -350,16 +323,28 @@ showProfileDialog = function()
     local tv = TextView(service).setText(txt).setTextSize(16).setPadding(0,0,0,15).setFocusable(true)
     layout.addView(tv)
   end
-  addFakeHeading("NAME") addNormalText(_G.userProfile.name)
-  addFakeHeading("PROGRESS") addNormalText("You have completed " .. tostring(_G.userProfile.lessonsCompleted) .. " lessons out of 12 lessons.")
-  addFakeHeading("BEST SPEED") addNormalText("Your best speed is " .. tostring(_G.userProfile.bestWpm) .. " words per minute.")
-  addFakeHeading("BEST ACCURACY") addNormalText("Your best accuracy is " .. tostring(_G.userProfile.bestAccuracy) .. " percent.")
-  addFakeHeading("TOTAL PRACTICE") addNormalText("You have practiced " .. tostring(_G.userProfile.totalPractice) .. " times in total.")
-  addFakeHeading("DIAMONDS") addNormalText("You have " .. tostring(_G.userProfile.diamonds) .. " diamonds. Complete a lesson to earn more diamonds. One game costs 10 diamonds.")
+  addFakeHeading("NAME")
+  addNormalText(_G.userProfile.name)
+  addFakeHeading("PROGRESS")
+  addNormalText("You have completed " .. tostring(_G.userProfile.lessonsCompleted) .. " lessons out of 12 lessons.")
+  addFakeHeading("BEST SPEED")
+  addNormalText("Your best speed is " .. tostring(_G.userProfile.bestWpm) .. " words per minute.")
+  addFakeHeading("BEST ACCURACY")
+  addNormalText("Your best accuracy is " .. tostring(_G.userProfile.bestAccuracy) .. " percent.")
+  addFakeHeading("TOTAL PRACTICE")
+  addNormalText("You have practiced " .. tostring(_G.userProfile.totalPractice) .. " times in total.")
+  addFakeHeading("DIAMONDS")
+  addNormalText("You have " .. tostring(_G.userProfile.diamonds) .. " diamonds. Complete a lesson to earn more diamonds. One game costs 10 diamonds.")
   addFakeHeading("PREVIOUS SCORES")
   local scores = loadScores()
-  if #scores == 0 then addNormalText("No scores yet. Complete a lesson or game to see your progress here.")
-  else for i = 1, #scores do addFakeHeading("SCORE " .. tostring(i)) addNormalText(scores[i]) end end
+  if #scores == 0 then
+    addNormalText("No scores yet. Complete a lesson or game to see your progress here.")
+  else
+    for i = 1, #scores do
+      addFakeHeading("SCORE " .. tostring(i))
+      addNormalText(scores[i])
+    end
+  end
   local sv = ScrollView(service).addView(layout)
   local btnReset = Button(service).setText("Reset Profile").setBackgroundColor(0xFFFF9800).setTextColor(0xFFFFFFFF)
   btnReset.setOnClickListener(function()
@@ -805,7 +790,7 @@ openAboutApp = function()
   local aboutDialog = createManagedDialog("ABOUT") if aboutDialog == nil then return end
   aboutDialog.setTitle("About Talking Typer")
   local lay = LinearLayout(service).setOrientation(1).setPadding(30, 30, 30, 30)
-  local txt = TextView(service).setText("Talking Typer Version 1.1\n\n12 Lessons + 5 Fun Games. An accessible typing tutor for visually impaired users to improve typing speed, accuracy, and spelling. Earn diamonds by accuracy, use diamonds to play games.").setTextSize(15).setTextColor(0xFFFFFFFF)
+  local txt = TextView(service).setText("Talking Typer Version 1.0\n\n12 Lessons + 5 Fun Games. An accessible typing tutor for visually impaired users to improve typing speed, accuracy, and spelling. Earn diamonds by accuracy, use diamonds to play games.").setTextSize(15).setTextColor(0xFFFFFFFF)
   local btnShare = Button(service).setText("Share via WhatsApp") btnShare.setOnClickListener(function() shareViaWhatsApp() end)
   local btnOk = Button(service).setText("OK") btnOk.setOnClickListener(function() clearUiState() _G.showMainUI() end)
   lay.addView(txt, LinearLayout.LayoutParams(-1, -2)) lay.addView(btnShare) lay.addView(btnOk)
@@ -826,7 +811,6 @@ _G.showMainUI = function()
   local mainDialog = createManagedDialog("MAIN") if mainDialog == nil then return true end
   mainDialog.setTitle("Talking Typer - Welcome " .. _G.userProfile.name .. " - Diamonds: " .. tostring(_G.userProfile.diamonds))
   local layout = { LinearLayout; orientation = "vertical"; padding = "30dp";
-    { Button; id = "btnNotifications"; text = "Notifications"; textSize = "16sp"; layout_width = "fill"; layout_marginBottom = "15dp"; backgroundColor = 0xFFFF9800; };
     { Button; id = "btnLessons"; text = "Open Lesson List - 12 Lessons"; textSize = "16sp"; layout_width = "fill"; layout_marginBottom = "15dp"; };
     { Button; id = "btnGames"; text = "Fun Games - 5 Games - 10 Diamonds Each"; textSize = "16sp"; layout_width = "fill"; layout_marginBottom = "15dp"; backgroundColor = 0xFF2196F3; };
     { Button; id = "btnProfile"; text = "View My Profile"; textSize = "16sp"; layout_width = "fill"; layout_marginBottom = "15dp"; };
@@ -836,7 +820,6 @@ _G.showMainUI = function()
     { Button; id = "btnExit"; text = "Exit"; textSize = "16sp"; layout_width = "fill"; backgroundColor = 0xFFF44336; };
   }
   local views = {} local view = loadlayout(layout, views)
-  views.btnNotifications.setOnClickListener(function() if checkNotificationsOnClick ~= nil then checkNotificationsOnClick() end end)
   views.btnLessons.setOnClickListener(function() openLessonList() end)
   views.btnGames.setOnClickListener(function() openGamesWithWarning() end)
   views.btnProfile.setOnClickListener(function() showProfileDialog() end)
@@ -855,6 +838,7 @@ _G.boot = function()
   end)
   local hasProfile = loadProfile()
   if hasProfile then _G.showMainUI() else showCreateProfile() end
+  -- AUTO UPDATE CHECK - CALL AFTER UI
   pcall(function() if checkAutoUpdate ~= nil then checkAutoUpdate() end end)
   return true
 end
