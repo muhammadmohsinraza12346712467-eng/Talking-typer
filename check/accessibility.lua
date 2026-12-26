@@ -1,37 +1,39 @@
 require "import"
-import "android.provider.Settings"
-import "android.content.Intent"
-import "android.net.Uri"
+import "android.content.*"
+import "android.hardware.*"
+import "android.app.*"
+import "android.os.*"
+import "android.accessibilityservice.*"
 
-_G.isAccessibilityEnabled = function()
-  local ok, result = pcall(function()
-    local enabled = Settings.Secure.getString(service.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-    if enabled == nil then return false end
-    return enabled:find(service.getPackageName(), 1, true) ~= nil
-  end)
-  if ok then return result end
-  return false
-end
+local ctx = service or this or activity
+if ctx == nil then return end
 
-_G.openAccessibilitySettings = function()
-  pcall(function()
-    local intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    service.startActivity(intent)
-  end)
-end
+local prefs = ctx.getSharedPreferences("TALKING_TYPER_PREFS_V2", 0)
+local lastShake = 0
+local sm = ctx.getSystemService(Context.SENSOR_SERVICE)
 
-_G.toggleCommandHub = function(isOn, isBoot)
-  _G.prefs.edit().putBoolean("use_command_hub", isOn).commit()
-end
+local listener = SensorEventListener({onSensorChanged = function(event)
+  if not prefs.getBoolean("use_command_hub", false) then return end
+  local g = math.sqrt(event.values[0]^2 + event.values[1]^2 + event.values[2]^2)
+  local limit = 11 - prefs.getInt("shake_sensitivity", 5)
+  if limit < 2 then limit = 2 end
+  local now = os.time()
+  if math.abs(g - 9.8) > limit and now - lastShake >= 4 then
+    lastShake = now
+    pcall(function() ctx.getSystemService(Context.VIBRATOR_SERVICE).vibrate(200) end)
+    pcall(function()
+      local intent = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName())
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+      intent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+      intent.putExtra("shake_mic", true)
+      ctx.startActivity(intent)
+    end)
+  end
+end, onAccuracyChanged = function() end})
 
-_G.checkShakeIntent = function()
-  pcall(function()
-    local intent = service.getIntent()
-    if intent ~= nil and intent.getBooleanExtra("shake", false) then
-      if _G.prefs.getBoolean("use_command_hub", false) then
-        postDelayed(function() _G.startListening() end, 800)
-      end
-    end
-  end)
-end
+sm.registerListener(listener, sm.getDefaultSensor(1), SensorManager.SENSOR_DELAY_GAME)
+
+function onAccessibilityEvent(event) end
+function onInterrupt() end
+function onDestroy() pcall(function() sm.unregisterListener(listener) end) end
